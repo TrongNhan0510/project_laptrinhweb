@@ -1,3 +1,78 @@
+# Khai báo custom `Modules/Documents` — Tổng hợp Tuần 1 & Tuần 2
+
+> **Người tổng hợp:** TV1 – Nguyễn Trường Duy (`Tduy69420`) · **Leader duyệt:** TV4 – Lê Thanh Nhị (`thanhnhi-gif`).
+> **Căn cứ:** [CUSTOMIZATION_GUIDE.md](../../CUSTOMIZATION_GUIDE.md), [REQUIREMENTS.md](REQUIREMENTS.md), `Phan_cong_nhiem_vu_tuan_2_Documents (1).docx` và mã nguồn thực tế trên `main` (`ab66dcd`) / `origin/dev` (`4e571e3`).
+> **Phạm vi Tuần 2:** xây dựng Database, Model, Provider và cấu hình phân quyền (tổng cộng 14 file PHP mới toàn nhóm). **Chưa** triển khai Controller, Service, giao diện (Blade/Views), route nghiệp vụ mới hay huấn luyện AI (`DOC-AI-01/02`).
+
+## A. Mục lục tài liệu phân hệ (đường dẫn thực tế trong `Modules/Documents/`)
+
+| Nhóm | Tài liệu | Phụ trách |
+| --- | --- | --- |
+| Yêu cầu phân hệ | [REQUIREMENTS.md](REQUIREMENTS.md) | Chung (có sẵn, giữ nguyên) |
+| Cây thư mục & AI-01 (Tuần 1) | [folder-tree-design.md](folder-tree-design.md), [api-contract-folders.md](api-contract-folders.md), [team-contracts.md](team-contracts.md), [ai01_experiment_protocol.md](ai01_experiment_protocol.md) | TV1 |
+| Phiên bản (Tuần 1) | [DESIGN_DOC_MF_03.md](DESIGN_DOC_MF_03.md) | TV3 |
+| ACL & phạm vi chia sẻ (Tuần 1) | [ACL.md](ACL.md), [README.md](README.md) | TV4 (Leader) |
+| Vòng đời lưu trữ/xóa (Tuần 1) | Mục `DOC-LIFECYCLE-FR05` ngay bên dưới trong file này | TV5 |
+| Code mẫu đào tạo | [Examples/README.md](Examples/README.md), [Examples/Workflow.php](Examples/Workflow.php), [Examples/ai_contract.json](Examples/ai_contract.json) | Chung (giữ nguyên) |
+
+## B. Kiểm tra cấu hình có sẵn (`Config/config.php`, `Routes/web.php`, `Examples/`)
+
+- [Config/config.php](Config/config.php): hợp lệ với [ModuleRegistry](../../app/Services/ModuleRegistry.php) và [EnsureModuleIsActive](../../app/Http/Middleware/EnsureModuleIsActive.php):
+  - `label`: `'Tài liệu'`, `icon`: `'📄'`, `color`: `'#6366f1'`, `enabled`: `true`, `sort_order`: `100`, `group`: `'Hành chính'`, `route`: `'/modules/documents'`.
+  - Không chứa secret hoặc logic nghiệp vụ. Lưu ý giá trị trong bảng `system_modules` sẽ ghi đè mặc định lúc chạy.
+  - `Config/options.php` chưa tạo ở Tuần 2 (chỉ thêm khi triển khai backend Tuần 3; `ModuleServiceProvider::register()` đã kiểm tra `is_file(...)` an toàn).
+- [Routes/web.php](Routes/web.php): **giữ nguyên** theo phân công Tuần 2 (redirect `/modules/documents` → `/modules/documents/examples` kèm `auth`, `can:access Documents` và `ExampleRoutes::register('Documents', 'documents')`). Scanner lõi [app/Providers/ModuleServiceProvider.php](../../app/Providers/ModuleServiceProvider.php) tự bọc `web` + `module.active:Documents`.
+- `Examples/`: **giữ nguyên** toàn bộ mẫu đào tạo và vùng `training_*`.
+
+## C. Bảng tiến độ Tuần 2 (14 file PHP mới)
+
+| Thành viên | Mã | File cần tạo trong `Modules/Documents/` | Số file | Trạng thái tại nhánh làm việc |
+| --- | --- | --- | :---: | --- |
+| **TV1** | `DOC-FR-01` | `Providers/ModuleServiceProvider.php`, `Database/Migrations/2026_12_30_000001_create_doc_folders_table.php`, `Models/Folder.php` | 3 | **Đã triển khai** (chờ TV4 review/merge) |
+| **TV2** | `DOC-FR-02` | `Database/Migrations/2026_12_30_000002_create_doc_documents_table.php`, `Models/Document.php` | 2 | Chờ PR |
+| **TV3** | `DOC-FR-03` | `Database/Migrations/2026_12_30_000003_create_doc_versions_table.php`, `Database/Migrations/2026_12_30_000004_add_current_version_to_doc_documents.php`, `Models/DocumentVersion.php` | 3 | Chờ PR |
+| **TV4 (Leader)** | `DOC-FR-04` | `Database/Migrations/2026_12_30_000005_create_doc_acls_table.php`, `Models/DocumentAcl.php`, `Database/Seeders/DocumentsPermissionSeeder.php` | 3 | **Đã merge trên `origin/dev`** (PR #10, commit `4e571e3`; chưa merge vào `main`) |
+| **TV5** | `DOC-FR-05` | `Database/Migrations/2026_12_30_000006_add_lifecycle_to_doc_documents.php`, `Database/Migrations/2026_12_30_000007_create_doc_lifecycle_logs_table.php`, `Models/DocumentLifecycleLog.php` | 3 | Chờ PR |
+
+## D. Quyết định đồng bộ schema & điểm cần TV4 (Leader) duyệt
+
+| Hạng mục | Hiện trạng / Điểm lệch phát hiện | Quyết định / Đề xuất đồng bộ Tuần 2 |
+| --- | --- | --- |
+| **Kiểu khóa chính `doc_*`** | PR #10 của TV4 (`doc_acls.resource_id`) đã dùng **`unsignedBigInteger` (`integer >= 1`)**; bản nháp Tuần 1 của TV1/TV3/TV5 trước đó đề xuất `uuid` / `VARCHAR(36)`. | TV1 **đã đồng bộ** `doc_folders.id`, `parent_id` sang **`unsignedBigInteger` (`$table->id()`)** khớp PR #10. **TV2, TV3, TV5 cần xác nhận** dùng `$table->id()` / `unsignedBigInteger` trong migration `000002..000007` để khóa ngoại & ACL khớp toàn bộ. |
+| **Ràng buộc khóa ngoại đa DBMS** | SQL Server không hỗ trợ `ON DELETE RESTRICT` và cấm *multiple cascade paths* trên self-FK. | Dùng **`onDelete('no action')`** (đồng bộ `doc_acls`) trên cả MySQL 8, PostgreSQL 15 và SQL Server 2022; không dùng DB `ENUM`; tên FK/unique/index < 64 ký tự. |
+| **Unique tên thư mục gốc** | `UNIQUE(parent_id, normalized_name)` hành xử khác nhau khi `parent_id = NULL` giữa MySQL/PostgreSQL và SQL Server. | `doc_folders` dùng bộ 3 cột không null: `('parent_scope_key', 'normalized_name', 'active_unique_slot')` (`doc_folders_scope_name_uq`). |
+| **Cờ kế thừa quyền mặc định** | TV1 Tuần 1 đề xuất `inherit_acl = true`; TV4 `doc_acls.inherit_to_children` mặc định `false` (chờ G0). | Đặt `doc_folders.inherit_acl` mặc định **`false`** (fail-closed) cho tới khi G0-DOC-05 chốt chính sách cuối cùng. |
+| **Thứ tự migration & rollback** | `000001` (`doc_folders`) → `000002` (`doc_documents`) → `000003` (`doc_versions`) → `000004` (FK `current_version_id`) → `000005` (`doc_acls`) → `000006` (lifecycle cols) → `000007` (`doc_lifecycle_logs`). | Rollback chạy ngược từ `000007` về `000001`. Chưa chạy được `php artisan migrate` thực tế khi chưa có `000002..000004` / `000006..000007` và Docker daemon chưa bật. |
+| **Hoãn sang Tuần 3 (TV1)** | Các bảng phụ trong thiết kế Tuần 1 (`doc_folder_closures`, `doc_tree_locks`, `doc_folder_events`), `Config/options.php`, Controller/Service/Views. | Triển khai ở Tuần 3 bằng migration mới (không sửa migration Tuần 2 đã merge). |
+| **Nhánh Git tích hợp** | PR #10 của TV4 hiện nằm trên `origin/dev` (`4e571e3`), chưa nằm trên `main` (`ab66dcd`). | TV1 cần mở PR từ fork cá nhân hướng về nhánh tích hợp **`dev`** (Leader chỉ định). |
+
+## E. Chi tiết triển khai Tuần 2 của TV1 (`DOC-FR-01`)
+
+1. **[Providers/ModuleServiceProvider.php](Providers/ModuleServiceProvider.php)**
+   - Tự động được scanner lõi đăng ký (không sửa `bootstrap/providers.php`).
+   - `register()`: chỉ merge `Config/options.php` (namespace `documents_options`) nếu file tồn tại (Tuần 2 chưa tạo).
+   - `boot()`: gọi `loadMigrationsFrom` cho `Database/Migrations` và `loadViewsFrom(..., 'documents')` khi thư mục `Resources/views` tồn tại; không ghi DB hoặc chạy nghiệp vụ trong `boot()`.
+2. **[Database/Migrations/2026_12_30_000001_create_doc_folders_table.php](Database/Migrations/2026_12_30_000001_create_doc_folders_table.php)**
+   - Bảng `doc_folders`: `id` (`bigint` PK), `parent_id` (nullable self-FK `doc_folders_parent_fk`, `no action`), `parent_scope_key`, `owner_id` (FK `users.id`), `name` (180), `normalized_name` (180), `active_unique_slot`, `inherit_acl` (default `false`), `depth` (default `0`), `status` (`string(24)`, default `'active'`), `revision` (default `1`), `tree_version` (default `1`), `created_by`, `updated_by`, `timestamps()`.
+   - Unique: `doc_folders_scope_name_uq`; Index: `doc_folders_parent_status_idx`, `doc_folders_owner_status_idx`, `doc_folders_status_depth_idx` (tất cả ≤ 29 ký tự).
+   - `down()`: `Schema::dropIfExists('doc_folders')`.
+3. **[Models/Folder.php](Models/Folder.php)**
+   - Khóa gán hàng loạt `$guarded = ['*']` đồng bộ `DocumentAcl` (TV4).
+   - Hằng số trạng thái `active` / `archived` / `trashed`, giới hạn tên `MAX_NAME_LENGTH = 180`.
+   - Hook `saving`: chuẩn hóa tên Unicode NFC + lowercase, chặn tên rỗng / `.` / `..` / `/` / `\` / ký tự điều khiển / UTF-8 lỗi, kiểm tra `owner_id`, `status`, `revision`, `tree_version`, `depth`, chặn tự làm cha và vòng lặp tổ tiên (`DOC-AC-01`, giới hạn duyệt 128 bước), đồng bộ `parent_scope_key`, `active_unique_slot` và `depth`.
+   - Quan hệ: `parent()`, `children()`, `owner()`, `createdBy()`, `updatedBy()`, `acls()` (trỏ `DocumentAcl` với `resource_type = 'folder'`). Quan hệ `documents()` sẽ bổ sung sau khi TV2 merge `Models/Document.php`.
+   - Scope: `roots()`, `active()`, `ofStatus()`.
+   - **Kiểm tra đã thực hiện:** `C:\xampp\php\php.exe -l` (PHP 8.2.12 trên máy host, không dùng cú pháp riêng 8.3+) đạt cho cả 3 file PHP, `Config/config.php` và `Routes/web.php`; mảng `Config/config.php` hợp lệ; toàn bộ liên kết nội bộ trong `CUSTOMIZATION.md` hợp lệ; tên ràng buộc/index dài nhất 29 ký tự (giới hạn 64). *Chưa chạy `php artisan migrate`, `modules:list` hay test DB trên PHP 8.3/Docker vì Docker Desktop chưa bật và các migration `000002..000004`, `000006..000007` chưa hoàn tất.*
+
+## F. Tổng hợp điểm chờ chốt G0 toàn phân hệ
+
+- **TV1 (`DOC-FR-01`, `DOC-AI-01`):** `G0-DOC-01` (scope nhiều đơn vị hay 1 cây chung), `G0-DOC-02` (quy tắc tên/180 ký tự), `G0-DOC-03` (`max_depth`), `G0-DOC-04` (thay đổi quyền nhạy cảm khi move), `G0-DOC-05` (kế thừa mặc định), `G0-DOC-06` (trùng tên với `archived`/`trashed`), `G0-DOC-08`/`09` (taxonomy, dataset ≥ 2.000 mẫu, phần cứng AI). *Riêng `G0-DOC-07` (kiểu PK) đã đồng bộ theo `unsignedBigInteger` từ PR #10 của TV4.*
+- **TV3 (`DOC-FR-03`, `DOC-AI-02`):** định dạng & giới hạn dung lượng so sánh, quyền Upload vs Publish, metadata cố định khi diff, payload sự kiện đổi phiên bản (xem [DESIGN_DOC_MF_03.md](DESIGN_DOC_MF_03.md)).
+- **TV4 (`DOC-FR-04`):** nguồn thành viên nhóm, giới hạn doanh nghiệp, kế thừa mặc định, quyền chia sẻ lại, phạm vi Super Admin (xem [ACL.md](ACL.md) & [README.md](README.md)).
+- **TV5 (`DOC-FR-05`):** `G0-DOC-05-01..10` về số ngày giữ thùng rác/lưu giữ tối thiểu, duyệt xóa 1/2 bước, `retention_hold`, Super Admin vượt hold, lý do bắt buộc, khôi phục sau revoke, tombstone, danh sách phân hệ tham chiếu (xem mục ngay dưới).
+
+---
+
 # Khai báo custom `Modules/Documents` — Vòng đời Lưu trữ, Thu hồi, Xóa & Khôi phục (`DOC-FR-05`)
 
 ## 1. Thông tin chung & Truy vết yêu cầu
@@ -231,20 +306,20 @@ Mọi điểm phụ thuộc chưa có code từ thành viên khác hoặc module
 | G0-DOC-04 | Thay đổi quyền nhạy cảm khi di chuyển | Khi nào một thao tác `move` bị coi là thay đổi quyền nhạy cảm cần xác nhận + nhập lý do? Có đổi `owner_id` khi di chuyển khác nhánh không? | Giữ nguyên `owner_id`; coi là nhạy cảm khi (a) thêm bất kỳ chủ thể có quyền cao hơn/mới so với nguồn, hoặc (b) thu hẹp quyền của người đang được chia sẻ trực tiếp trên nguồn/hậu duệ. | Chờ xác nhận G0 |
 | G0-DOC-05 | Quyền mặc định & cắt kế thừa | Thư mục con mới tạo mặc định kế thừa cha (`inherit_acl = true`) hay riêng tư? Ai được tắt kế thừa? | Mặc định `inherit_acl = true`; chỉ Owner/Manager có quyền `documents.folder.override_acl` mới được tắt (chốt cùng TV4). | Chờ xác nhận G0 |
 | G0-DOC-06 | Trùng tên với thư mục đã xóa/lưu trữ | Thư mục đang ở `trashed` hoặc `archived` có giữ chỗ tên gốc không? Có cho xóa/lưu trữ thư mục không rỗng? | Chốt cùng TV5; thiết kế dự phòng cột `active_unique_slot` (`1` khi `active`, `null` hoặc UUID khi `trashed` — chi tiết tại tài liệu thiết kế). | Chờ xác nhận G0 |
-| G0-DOC-07 | Kiểu khóa chính toàn phân hệ | Toàn bộ bảng `doc_*` dùng `uuid` (chống đoán ID/IDOR như `training_records`) hay `bigint` (giống `Modules/AI`)? | Đề xuất `uuid` (String 36, validate `Str::isUuid()` trả `404` trước khi query); giữ `foreignId` (`bigint`) khi trỏ sang `users.id`. | Chờ xác nhận G0 |
-| G0-DOC-08 | Taxonomy & mapping `DOC-AI-01` | Bộ nhãn loại tài liệu ERP chuẩn, danh sách thư mục đích mặc định, lớp `unknown`, nguồn dữ liệu hợp pháp ≥ 2.000 mẫu độc lập? | Xem chi tiết trong [Docs/ai01_experiment_protocol.md](Docs/ai01_experiment_protocol.md). | Chờ xác nhận G0 |
+| G0-DOC-07 | Kiểu khóa chính toàn phân hệ | Toàn bộ bảng `doc_*` dùng `uuid` (chống đoán ID/IDOR như `training_records`) hay `bigint` (giống `Modules/AI`)? | **Đã đồng bộ Tuần 2:** dùng `unsignedBigInteger` (`$table->id()`) khớp PR #10 của TV4 (`doc_acls.resource_id`), giữ `foreignId` (`bigint`) trỏ `users.id`. | Đã đồng bộ theo TV4 (chờ TV2/TV3/TV5) |
+| G0-DOC-08 | Taxonomy & mapping `DOC-AI-01` | Bộ nhãn loại tài liệu ERP chuẩn, danh sách thư mục đích mặc định, lớp `unknown`, nguồn dữ liệu hợp pháp ≥ 2.000 mẫu độc lập? | Xem chi tiết trong [ai01_experiment_protocol.md](ai01_experiment_protocol.md). | Chờ xác nhận G0 |
 | G0-DOC-09 | Ngân sách phần cứng & ngưỡng AI | Cấu hình CPU/GPU/RAM nội bộ để train & infer `DOC-AI-01`; giữ nguyên ngưỡng `Classification` (Macro-F1 ≥ 0,75; recall/lớp ≥ 0,60; ECE ≤ 0,10)? | Giữ nguyên ngưỡng đề bài cho tới khi hoàn thành kiểm tra khả thi G0 bằng văn bản. | Chờ xác nhận G0 |
 
 - **Phạm vi triển khai đợt này (Tuần 1); phần chưa triển khai:**
-  - **Đợt này (Tuần 1):** hồ sơ thiết kế gồm file này và 4 tài liệu chi tiết trong `Modules/Documents/Docs/`:
-    - [folder-tree-design.md](Docs/folder-tree-design.md) — ERD, schema tương thích 3 DBMS, PHP Enum, thuật toán create/rename/move/lock, chống cycle đồng thời, ACL diff, AI expiry, wireframe UI.
-    - [api-contract-folders.md](Docs/api-contract-folders.md) — bảng route, request/response/error JSON, permission, idempotency, revision.
-    - [team-contracts.md](Docs/team-contracts.md) — hợp đồng dữ liệu & hàm giao tiếp với TV2, TV3, TV4, TV5.
-    - [ai01_experiment_protocol.md](Docs/ai01_experiment_protocol.md) — khung G0 cho `DOC-AI-01` (dữ liệu, leakage guard, baseline, ablation, metric, local-only).
+  - **Đợt này (Tuần 1):** hồ sơ thiết kế gồm file này và 4 tài liệu chi tiết trong `Modules/Documents/`:
+    - [folder-tree-design.md](folder-tree-design.md) — ERD, schema tương thích 3 DBMS, PHP Enum, thuật toán create/rename/move/lock, chống cycle đồng thời, ACL diff, AI expiry, wireframe UI.
+    - [api-contract-folders.md](api-contract-folders.md) — bảng route, request/response/error JSON, permission, idempotency, revision.
+    - [team-contracts.md](team-contracts.md) — hợp đồng dữ liệu & hàm giao tiếp với TV2, TV3, TV4, TV5.
+    - [ai01_experiment_protocol.md](ai01_experiment_protocol.md) — khung G0 cho `DOC-AI-01` (dữ liệu, leakage guard, baseline, ablation, metric, local-only).
   - **Chưa triển khai trong Tuần 1:** migration, model, controller, service, view, provider, seeder, route mới (Tuần 2–3); pipeline huấn luyện/đánh giá/tích hợp `DOC-AI-01` (Tuần 4–5); bộ kiểm thử tích hợp & báo cáo nghiệm thu (Tuần 6). Vùng thực hành `/modules/documents/examples` và bảng `training_*` giữ nguyên, không bị sửa hoặc đổi tên.
 
 - **Route, method, tên route, request/response và lỗi:**
-  - Đầy đủ tại [Docs/api-contract-folders.md](Docs/api-contract-folders.md). Tóm tắt prefix `/modules/documents`:
+  - Đầy đủ tại [api-contract-folders.md](api-contract-folders.md). Tóm tắt prefix `/modules/documents`:
     - `GET /tree`, `GET /folders/{folder}/children`, `POST /folders`, `PATCH /folders/{folder}`, `POST /folders/{folder}/move-preview`, `POST /folders/{folder}/move`, `POST /items/{document}/move-preview`, `POST /items/{document}/move`, `GET /folders/{folder}/events`.
   - Giữ nguyên route thực hành hiện có `/modules/documents/examples` (không ghi đè).
   - Lưu ý scanner [app/Providers/ModuleServiceProvider.php](../../app/Providers/ModuleServiceProvider.php) tự bọc `['web', 'module.active:Documents']` cho `Routes/web.php`, trả `404` khi module tắt. `Routes/api.php` (nếu bổ sung ở Tuần 2) phải do `Modules\Documents\Providers\ModuleServiceProvider` tự nạp kèm middleware bảo vệ.
@@ -256,7 +331,7 @@ Mọi điểm phụ thuộc chưa có code từ thành viên khác hoặc module
   - Ràng buộc `DOC-AC-04`: truy vấn cây thư mục và lỗi trả về không được làm lộ tên/số lượng thư mục hoặc tài liệu ngoài quyền.
 
 - **Bảng dữ liệu, khóa, trạng thái, unique/index, dữ liệu gốc thuộc module nào:**
-  - Tất cả bảng thuộc module `Documents` (tiền tố `doc_`, chi tiết từng cột/index/FK tại [Docs/folder-tree-design.md](Docs/folder-tree-design.md)):
+  - Tất cả bảng thuộc module `Documents` (tiền tố `doc_`, chi tiết từng cột/index/FK tại [folder-tree-design.md](folder-tree-design.md)):
     - TV1 sở hữu thiết kế: `doc_folders`, `doc_folder_closures`, `doc_folder_events`, `doc_tree_locks`.
     - Tham chiếu hợp đồng liên thành viên (không tạo trùng): `doc_documents` (TV2), `doc_document_versions` (TV2/TV3), `doc_acls` / `doc_shares` (TV4), `doc_retention_holds` (TV5).
     - Dự thảo cho Tuần 4–5 (`DOC-AI-01`): `doc_ai_jobs`, `doc_ai_proposals`.
@@ -285,10 +360,10 @@ Mọi điểm phụ thuộc chưa có code từ thành viên khác hoặc module
 - **Module/API nội bộ phụ thuộc; hợp đồng tích hợp:**
   - Phụ thuộc lõi (chỉ đọc/sử dụng, không sửa): `App\Models\User` (`users.id` kiểu `bigint`), `App\Http\Middleware\EnsureModuleIsActive`, `spatie/laravel-permission`, `Illuminate\Support\Facades\DB`.
   - Hợp đồng nội bộ với `AI`, `Knowledge`, `Sign`, `Discuss`: khi tài liệu hoặc thư mục di chuyển, chỉ cập nhật vị trí cây và `tree_version`, **giữ nguyên** `document_id` / `version_id` và kiểm tra ACL tại thời điểm truy xuất; các sự kiện liên phân hệ (nếu kích hoạt ở giai đoạn sau) sẽ mang mã hồ sơ nguồn, mã sự kiện chống trùng và phiên bản dữ liệu.
-  - Hợp đồng nội bộ giữa TV1–TV5: xem [Docs/team-contracts.md](Docs/team-contracts.md).
+  - Hợp đồng nội bộ giữa TV1–TV5: xem [team-contracts.md](team-contracts.md).
 
 - **Kiểm tra ánh xạ từng AC, dữ liệu kiểm tra và kết quả:**
-  - *Trạng thái Tuần 1:* chưa có kiểm thử runtime vì chưa triển khai code. Ma trận kịch bản thiết kế cho `DOC-AC-01`, `DOC-RQ-CORE-01` và phần giao thoa `DOC-AC-04` nằm tại mục 8 của [Docs/folder-tree-design.md](Docs/folder-tree-design.md) (bao gồm: chặn move vào chính nó/nhánh con, race condition 2 move đồng thời, đổi `revision` gây `409`, retry cùng `idempotency_key`, move làm đổi ACL nhạy cảm, tên dài/ký tự cấm/cây sâu, không lộ tên thư mục ngoài quyền, tắt module trả `404`).
+  - *Trạng thái Tuần 1:* chưa có kiểm thử runtime vì chưa triển khai code. Ma trận kịch bản thiết kế cho `DOC-AC-01`, `DOC-RQ-CORE-01` và phần giao thoa `DOC-AC-04` nằm tại mục 8 của [folder-tree-design.md](folder-tree-design.md) (bao gồm: chặn move vào chính nó/nhánh con, race condition 2 move đồng thời, đổi `revision` gây `409`, retry cùng `idempotency_key`, move làm đổi ACL nhạy cảm, tên dài/ký tự cấm/cây sâu, không lộ tên thư mục ngoài quyền, tắt module trả `404`).
 
 - **Cách triển khai, smoke test và khôi phục:**
   - *Tuần 1:* chỉ là thay đổi tài liệu Markdown trong `Modules/Documents/`; không cần rebuild Docker, không cần migrate, khôi phục bằng revert commit tài liệu trên fork.
@@ -296,7 +371,7 @@ Mọi điểm phụ thuộc chưa có code từ thành viên khác hoặc module
 
 - **Nếu có AI (`DOC-AI-01` — chuẩn bị G0, chưa huấn luyện ở Tuần 1):**
   - Chức năng của TV1: `DOC-AI-01` (*Phân loại tài liệu và đề xuất vị trí trong cây thư mục*, truy vết `DOC-FR-06` / `DOC-MF-06` / `DOC-AC-06`). Chức năng thứ hai của phân hệ là `DOC-AI-02` do TV3 phụ trách.
-  - Chi tiết dữ liệu ứng viên (sàn 2.000 đối tượng độc lập), split chống leakage, 2 baseline (keyword/template rules & TF-IDF classifier), model tự fine-tune (hierarchical classifier + reject threshold), 2 ablation, ngưỡng `Classification`, môi trường nội bộ Docker và ràng buộc cấm API bên thứ ba (`LOCAL-01..03`) tại [Docs/ai01_experiment_protocol.md](Docs/ai01_experiment_protocol.md).
+  - Chi tiết dữ liệu ứng viên (sàn 2.000 đối tượng độc lập), split chống leakage, 2 baseline (keyword/template rules & TF-IDF classifier), model tự fine-tune (hierarchical classifier + reject threshold), 2 ablation, ngưỡng `Classification`, môi trường nội bộ Docker và ràng buộc cấm API bên thứ ba (`LOCAL-01..03`) tại [ai01_experiment_protocol.md](ai01_experiment_protocol.md).
   - *Trạng thái:* chưa tải dữ liệu, chưa có checkpoint, chưa đo metric; **không** tuyên bố đạt G0–G4 cho tới khi Leader/chủ nhiệm ký duyệt dữ liệu và giao thức.
 
 - **Người review / Leader tích hợp / PR:**
@@ -310,7 +385,7 @@ Mọi điểm phụ thuộc chưa có code từ thành viên khác hoặc module
 - **Nhiệm vụ:** Thiết kế ACL và phạm vi chia sẻ tài liệu, thư mục.
 - **Căn cứ:** [DOC-FR-04, DOC-MF-04, DOC-AC-04 và DOC-RQ-CORE-04](REQUIREMENTS.md). Tuần này tập trung vào người nhận, đối tượng, hành động và giới hạn truy cập. Người nhận không được thấy tên hoặc nội dung của tài liệu ngoài quyền.
 - **Tham khảo:** [Odoo 18 Documents](https://www.odoo.com/documentation/18.0/applications/productivity/documents.html), thao tác chọn người nhận trong hộp Share. Ma trận vai trò và cách kế thừa dưới đây là đề xuất của thành viên 4, chờ xác nhận G0.
-- **Thiết kế ACL:** [Danh mục quyền và ma trận](Design/ACL.md) phân biệt xem, tải, cập nhật, xóa, chia sẻ, xem lịch sử, di chuyển và xuất. Quyền Spatie `access Documents` cho phép vào phân hệ. Quyền trên từng tài liệu phụ thuộc nguồn cấp hợp lệ.
-- **Phạm vi chia sẻ:** [Bảng minh họa](Design/README.md) mô tả chia sẻ cho cá nhân hoặc nhóm trong cùng doanh nghiệp, áp dụng cho một tệp, một thư mục, thư mục kèm tệp trực tiếp hoặc toàn bộ cây.
+- **Thiết kế ACL:** [Danh mục quyền và ma trận](ACL.md) phân biệt xem, tải, cập nhật, xóa, chia sẻ, xem lịch sử, di chuyển và xuất. Quyền Spatie `access Documents` cho phép vào phân hệ. Quyền trên từng tài liệu phụ thuộc nguồn cấp hợp lệ.
+- **Phạm vi chia sẻ:** [Bảng minh họa](README.md) mô tả chia sẻ cho cá nhân hoặc nhóm trong cùng doanh nghiệp, áp dụng cho một tệp, một thư mục, thư mục kèm tệp trực tiếp hoặc toàn bộ cây.
 - **Chờ xác nhận G0:** Nguồn thành viên nhóm, giới hạn doanh nghiệp, phạm vi mặc định, quyền chia sẻ lại và quyền Super Admin.
 - **Review:** Chờ Leader và nhóm Documents xác nhận.
